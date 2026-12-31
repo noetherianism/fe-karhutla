@@ -46,7 +46,7 @@ tanpa `.strip()`.
 | `GET /api/predictions` | probabilitas per sel |
 | `GET /api/region-summary` | angka provinsi, peringkat kabupaten, ringkasan |
 | `GET /api/explainability/{cell_idx}` | faktor pendorong sel terpilih |
-| `POST /api/ask` | kotak tanya |
+| `POST /api/ask` | kotak "Tanya data ini" (LLM dengan fallback template) |
 
 Grid tidak ditanam di bundle — datang dari `/api/grid/meta` dan
 `/api/predictions`. Mengganti `grid_data.json` di backend cukup diikuti
@@ -58,6 +58,10 @@ Model menghasilkan **satu** probabilitas untuk jendela `(t, t+7]`, bukan
 tujuh nilai harian. Karena itu tidak ada pemilih hari, tidak ada label
 "hari +N", dan tidak ada tren antar-hari di antarmuka ini.
 
-Angka yang belum berasal dari model membawa penanda asalnya di layar,
-dibaca dari field `source` yang dikirim backend (mis. `placeholder` pada
-faktor pendorong).
+Kotak "Tanya data ini" mengirim `POST /api/ask` berisi `{ question, cell_idx }`
+(menyertakan `cell_idx` bila ada sel yang dipilih) dan menampilkan penanda asal
+jawaban dari field `source` (`llm` atau `template`).
+
+Angka dan jawaban membawa penanda asalnya di layar, dibaca dari field `source`
+yang dikirim backend (mis. `llm` atau `template` pada kotak tanya, serta
+`placeholder` pada faktor pendorong).

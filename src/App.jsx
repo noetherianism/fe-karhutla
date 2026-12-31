@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { provenance, windowSummary, answerFromWindow } from "./evidence";
+import { provenance, windowSummary } from "./evidence";
 
 import { MapSkeleton, RankingSkeleton, SkeletonBlock, SummarySkeleton, TextSkeleton } from "./Skeletons";
 
@@ -33,7 +33,10 @@ const STOPS = [
 const byKey = Object.fromEntries(STOPS.map((s) => [s.key, s]));
 
 /* Penanda asal jawaban, dibaca dari field `source` yang dikirim backend. */
-const SOURCE_TEXT = { "ringkasan data": "ringkasan data" };
+const SOURCE_TEXT = {
+  llm: "LLM",
+  template: "Template",
+};
 
 async function getJSON(path, options) {
   const res = await fetch(API + path, options);
@@ -273,7 +276,8 @@ export default function Dashboard() {
 
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(null);
-  const asking = false;
+  const [asking, setAsking] = useState(false);
+  const [askError, setAskError] = useState(null);
 
   const proj = useProjection(meta);
 
@@ -323,10 +327,27 @@ export default function Dashboard() {
     [cells]
   );
 
-  const ask = () => {
+  const ask = async () => {
     const q = question.trim();
-    if (!q || !summary) return;
-    setAnswer(answerFromWindow(q, summary));
+    if (!q || asking) return;
+    setAsking(true);
+    setAskError(null);
+    try {
+      const data = await getJSON("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, cell_idx: selected?.cell_idx }),
+      });
+      if (!data || typeof data.answer !== "string" || !data.answer.trim()) {
+        throw new Error("/api/ask → respons tidak memuat jawaban");
+      }
+      setAnswer(data);
+    } catch (e) {
+      setAnswer(null);
+      setAskError(e.message || "Permintaan gagal");
+    } finally {
+      setAsking(false);
+    }
   };
 
   const topRegion = summary?.ranking?.[0];
@@ -534,30 +555,43 @@ export default function Dashboard() {
                   <button
                     className="btn"
                     onClick={ask}
-                    /* Ditutup selama data belum lengkap: jawabannya disusun
-                       dari angka di halaman ini, dan angka itu belum ada. */
-                    disabled={asking || summaryLoading || !question.trim()}
+                    disabled={asking || !question.trim()}
                   >
                     {asking ? "…" : "Tanya"}
                   </button>
                 </div>
-                  <p style={{ margin: "7px 0 0", fontSize: 12, color: "var(--ink-mute)" }}>
-                    Jawaban merangkum data jendela tujuh hari. Tidak tersedia prediksi harian atau saran operasional.
-                  </p>
-                  {answer && (
-                    <div style={{ borderTop: "1px solid var(--rule)", marginTop: 10, paddingTop: 10 }}>
-                      <p style={{ margin: 0 }}>{answer.answer}</p>
-                      {answer.source && (
-                        <span className="tag" style={{ display: "inline-block", marginTop: 8 }}>
-                          {SOURCE_TEXT[answer.source] ?? answer.source}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
+                <p style={{ margin: "7px 0 0", fontSize: 12, color: "var(--ink-mute)" }}>
+                  Pertanyaan dijawab backend memakai LLM (atau template bila LLM tidak tersedia) berdasarkan data jendela {HORIZON_DAYS} hari dan sel terpilih.
+                </p>
+                {askError && (
+                  <div
+                    role="alert"
+                    style={{ borderTop: "1px solid var(--rule)", marginTop: 10, paddingTop: 10 }}
+                  >
+                    <p style={{ margin: 0 }}>
+                      {/fetch|network|load failed/i.test(askError)
+                        ? "Gagal menghubungi server API. Pastikan backend aktif dan dapat diakses."
+                        : "Gagal memuat jawaban dari server API."}
+                    </p>
+                    <p className="num" style={{ margin: "4px 0 0", fontSize: 11.5, color: "var(--ink-mute)" }}>
+                      {askError}
+                    </p>
+                  </div>
+                )}
+                {answer && (
+                  <div style={{ borderTop: "1px solid var(--rule)", marginTop: 10, paddingTop: 10 }}>
+                    <p style={{ margin: 0 }}>{answer.answer}</p>
+                    {answer.source && (
+                      <span className="tag" style={{ display: "inline-block", marginTop: 8 }}>
+                        {SOURCE_TEXT[answer.source] ?? answer.source}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
+        </div>
 
         <footer className="pagefoot">
           Desain studi: masukan 14 hari (VIIRS, ERA5-Land, CHIRPS, Sentinel-1, Dynamic
