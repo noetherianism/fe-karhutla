@@ -2430,10 +2430,14 @@ export default function Dashboard() {
               className={
                 mapLoading ? "map-controls-zone is-loading-disabled" : "map-controls-zone"
               }
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
             >
-              <div className="zoom-group matte-panel" role="group" aria-label="Kontrol zoom peta">
+              <div
+                className="zoom-group matte-panel"
+                role="group"
+                aria-label="Kontrol zoom peta"
+                onClick={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   className="zoom-btn"
@@ -2489,6 +2493,67 @@ export default function Dashboard() {
               )}
             </div>
           </main>
+
+          {/* Strip Skala Risiko Ringkas khusus Mobile (<= 900px), tepat di bawah area peta */}
+          <section
+            className={
+              mapLoading ? "mobile-legend-strip is-loading-disabled" : "mobile-legend-strip"
+            }
+            aria-label="Skala risiko peta"
+          >
+            <div className="mobile-legend-bar-row">
+              <span className="mobile-legend-bound num">0,00</span>
+              <div className="mobile-legend-bar" aria-hidden="true">
+                {STOPS.map((s) => (
+                  <div
+                    key={s.key}
+                    onClick={() => !mapLoading && setActiveTier((cur) => (cur === s.key ? null : s.key))}
+                    className={
+                      activeTier && activeTier !== s.key
+                        ? "legend-seg legend-seg--dim"
+                        : "legend-seg"
+                    }
+                    style={{ flexGrow: s.to - s.from, background: s.color }}
+                  />
+                ))}
+              </div>
+              <span className="mobile-legend-bound num">1,00</span>
+              {activeTier && (
+                <button
+                  type="button"
+                  className="mobile-legend-reset"
+                  disabled={mapLoading}
+                  onClick={() => setActiveTier(null)}
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+
+            <div className="mobile-legend-tiers" role="group" aria-label="Filter kelas risiko">
+              {STOPS.map((s) => {
+                const isActive = activeTier === s.key;
+                const isDim = activeTier !== null && !isActive;
+                return (
+                  <button
+                    type="button"
+                    key={s.key}
+                    disabled={mapLoading}
+                    onClick={() => setActiveTier((cur) => (cur === s.key ? null : s.key))}
+                    aria-pressed={isActive}
+                    className={`mobile-tier-btn${isActive ? " mobile-tier-btn--active" : ""}${isDim ? " mobile-tier-btn--dim" : ""}`}
+                  >
+                    <span
+                      className="mobile-tier-swatch"
+                      style={{ background: s.color }}
+                      aria-hidden="true"
+                    />
+                    <span>{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
           {/* ---- 2. Left Rail Zone: Brand Header + Sebaran Risiko + Risiko per Wilayah + Skala Risiko ---- */}
           <div className="left-rail-zone">
